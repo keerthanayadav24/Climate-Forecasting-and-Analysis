@@ -1,0 +1,34 @@
+# Byte-compiled / optimized / DLL files
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Virtual environments
+.venv/
+venv/
+env/
+ENV/
+env.bak/
+venv.bak/
+
+# Environment & secret files
+.env
+.env.*
+
+# IDE and Editor settings
+.vscode/
+*.code-workspace
+.idea/
+
+# Jupyter Notebook checkpoints
+.ipynb_checkpoints/
+
+# Operating System files
+.DS_Store
+Thumbs.db
+
+# Local plant data fetcher — contains API credential
+fetch_plant_data.py
+
+Report.docx
+Front pages.docx

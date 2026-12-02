@@ -1,110 +1,122 @@
-# Indian Climate
+# ClimateWise – Indian Climate Forecasting and Analysis
 
-A comprehensive climate analytics and machine learning platform for monitoring, analyzing, and forecasting weather patterns, climate clusters, extreme events, and agricultural/travel recommendations across Indian states and cities.
+**ClimateWise** is a climate analytics, clustering, and forecasting platform built with Python and Streamlit for monitoring, analyzing, and forecasting weather patterns, climate zones, extreme events, and travel/gardening recommendations across Indian states and cities.
 
 ---
 
 ## Project Overview
 
-**Indian Climate** provides data-driven climate intelligence for India using historical weather metrics spanning 2016 to 2026. Built with Python and Streamlit, the platform combines interactive visualization dashboards, statistical modeling, machine learning clustering, time-series forecasting, and intelligent advisory engines for travel and urban terrace gardening.
+ClimateWise analyzes historical daily weather data from **1 January 2016 to 25 November 2026** collected from the **Open-Meteo Historical Weather API**. The application is organized around four core modules—**Data Collection & Cleaning**, **Climate Data Analysis**, **K-Means Clustering**, and **Weather Forecasting**—alongside an **AI Climate Advisor** for travel planning and urban terrace gardening.
 
 ---
 
-## Features
+## Dataset Information
 
-- **🇮🇳 India Climate Intelligence Dashboard (`India_Overview.py`)**
-  - **KPI Metrics:** Country-wide average maximum temperature, rainfall, wind speed, state count, and city coverage.
-  - **Temperature Trends:** Time-series line chart of historical average maximum temperatures across India.
-  - **Seasonal Insights:** Top 10 warmest states during summer (March–May) and top monsoon rainfall states (June–September).
-  - **City Climate Comparison:** Scatter plot analysis comparing maximum temperature vs. rainfall across cities.
-  - **Climate Zone Clustering:** Unsupervised K-Means clustering (with automated Silhouette Score evaluation) grouping Indian cities into distinct climate categories (e.g., *Hot & Dry*, *Humid & Rainy*, *Moderate Climate*).
+- **Source:** [Open-Meteo Historical Weather API](https://open-meteo.com/) (`https://archive-api.open-meteo.com/v1/archive`) and Open-Meteo Geocoding API (`https://geocoding-api.open-meteo.com/v1/search`).
+- **Date Range:** `2016-01-01` to `2026-11-25`
+- **Primary Datasets:**
+  - `new_fetch.csv` — Raw merged dataset (`191,136` records across `48` cities and `22` States/Union Territories).
+  - `cleaned_new_fetch.csv` — Cleaned and validated dataset (`191,136` records, `48` cities, `22` States/UTs, `0` missing values, `0` duplicates).
+- **Columns:** `Date`, `State_UT`, `City`, `Temp_Max`, `Temp_Min`, `Rainfall`, `WindSpeed`
+- **Collection Scope Note:** The broader collection plan covers `80` proposed cities across India's 28 States and 8 Union Territories. Not all planned locations have been fetched yet because some requests encountered API rate limits or geocoding failures; `fetch_climate_data.py` supports incremental batch fetching and merges new records into `new_fetch.csv`.
 
-- **📍 City & State Analytics (`pages/State_City_Analytics.py`)**
-  - **Interactive Filtering:** Filter climate records by State/UT and specific Indian cities.
-  - **Detailed Trends:** Specific temperature trend line charts and rainfall area charts.
-  - **Time-Series Temperature Forecasting:** Prophet predictive model offering 30, 60, and 90-day temperature forecasts with confidence intervals.
-  - **Rainfall Forecasting:** Prophet model for predicting future rainfall patterns.
-  - **Rainfall Anomaly Detection:** Isolation Forest machine learning algorithm to detect extreme or abnormal rainfall events.
-  - **Heatwave Detection:** Derived rolling Heat Index algorithm identifying potential heatwave conditions.
+---
 
-- **🧠 AI Climate Advisor (`pages/AI_Climate_Advisor.py`)**
-  - **🌍 Travel Planner:** Destination-specific weather risk scoring (0–100), monthly breakdown, travel rating calendar, and seasonal recommendations.
-  - **🌱 Terrace Gardener:** Plant suitability checker matching selected plants (from `plant_profiles.py`) with city climate data, heat stress indicators, watering schedule recommendations, and alternative crop suggestions.
+## Application Modules & Features
 
-- **📊 Comprehensive Data Analysis Notebook (`climate_analysis.ipynb`)**
-  - Exploratory data analysis (EDA), statistical summary distributions, time-series visualizations, and correlation heatmaps.
+### 1. Data Collection, Cleaning & Validation
+- **`fetch_climate_data.py`**:
+  - Resolves Indian city coordinates via the Open-Meteo Geocoding API (`countryCode="IN"`) with normalized city and state (`admin1`) verification.
+  - Fetches daily `temperature_2m_max`, `temperature_2m_min`, `precipitation_sum`, and `wind_speed_10m_max` (`timezone="auto"`).
+  - Merges newly fetched records into `new_fetch.csv`, deduplicates on `["Date", "State_UT", "City"]` (keeping the latest entry), sorts by `["State_UT", "City", "Date"]`, and reports any failed cities.
+- **`clean_data.py`**:
+  - Loads `new_fetch.csv`, validates required columns, parses `Date`, and coerces numeric columns (`Temp_Max`, `Temp_Min`, `Rainfall`, `WindSpeed`).
+  - Drops rows with invalid dates, missing identifiers, or missing values.
+  - Removes exact duplicates and duplicate `["Date", "State_UT", "City"]` records (`keep="last"`).
+  - Clips negative `Rainfall` values to `0`, checks for `Temp_Max < Temp_Min` and negative `WindSpeed`, sorts records, and writes `cleaned_new_fetch.csv` with a validation summary.
+- **`validate.py`**:
+  - Inspects `new_fetch.csv` and prints the top 10 highest rainfall, top 10 highest `Temp_Max`, and bottom 10 lowest `Temp_Min` observations for extreme-value verification.
+
+### 2. Climate Data Analysis (`India_Overview.py` & `pages/State_City_Analytics.py`)
+- **India Overview (`India_Overview.py`)**:
+  - Country-wide KPI cards: average maximum temperature (°C), average rainfall (mm), average wind speed (km/h), total States/UTs, and total cities.
+  - Historical India-wide average maximum temperature trend line chart.
+  - Top 10 warmest states during summer (March–May, mean `Temp_Max`).
+  - Top 10 states with highest monsoon rainfall (June–September, median `Rainfall`).
+  - City-level scatter plot comparing average `Temp_Max` vs. average `Rainfall`.
+- **State & City Analytics (`pages/State_City_Analytics.py`)**:
+  - Interactive sidebar filters for `State_UT` and `City`, displaying latest city metrics, temperature trend line chart, and rainfall area chart.
+  - **Rainfall Anomaly Detection:** Uses `IsolationForest(contamination=0.05, random_state=42)` on city rainfall to flag and tabulate extreme rainfall events.
+  - **Heatwave Detection:** Computes a derived `Heat_Index = Temp_Max - (WindSpeed * 0.2) + (Rainfall * 0.05)` and flags days where the 3-day rolling mean exceeds `35`.
+
+### 3. K-Means Clustering (`India_Overview.py`)
+- Aggregates weather metrics at the city level (`Temp_Max`, `Temp_Min`, `Rainfall`, `WindSpeed`) and engineers two additional features:
+  - `Temp_Range` (`Temp_Max - Temp_Min`)
+  - `Rainfall_Variability` (standard deviation of city `Rainfall`)
+- Uses all six features (`Temp_Max`, `Temp_Min`, `Rainfall`, `WindSpeed`, `Temp_Range`, `Rainfall_Variability`) scaled with `StandardScaler`.
+- Evaluates `KMeans(n_clusters=k, random_state=42)` across `K = 2` to `7` using the **Silhouette Score**, automatically selecting the `K` with the highest score rather than assuming a fixed number of clusters.
+- Displays the clustered city table and an interactive scatter plot (`Temp_Max` vs. `Rainfall`, sized by `WindSpeed`).
+
+### 4. Weather Forecasting (`pages/State_City_Analytics.py`)
+- **Library & Model:** Uses **Prophet** (`prophet.Prophet`) configured with `yearly_seasonality=True`, `weekly_seasonality=False`, and `daily_seasonality=False`.
+- **Temperature Forecasting:** Fits Prophet on city-level `Date` (`ds`) and `Temp_Max` (`y`).
+- **Rainfall Forecasting:** Fits Prophet on city-level `Date` (`ds`) and `Rainfall` (`y`), clipping predicted `yhat` and `yhat_lower` values at `0` to prevent negative rainfall predictions.
+- **Forecast Horizon Options:** `30`, `60`, or `90` days.
+- **Prediction Intervals & Visualization:** Plots the most recent 90 days of historical observations alongside the forecasted values (`yhat`) and shaded uncertainty intervals (`yhat_lower` to `yhat_upper`) using Plotly, along with a predicted average temperature metric and a forecast data table.
+
+### 5. AI Climate Advisor (`pages/AI_Climate_Advisor.py`)
+- **Travel Planner:** Computes a rule-based destination travel score (0–100) from temperature, rainfall, and wind speed, highlights weather risk, and generates a monthly travel calendar with the top 3 months to visit.
+- **Terrace Gardener:** Evaluates plant suitability against thermal ranges defined in `plant_profiles.py`, provides watering and heat-stress guidance, and lists suitable plants for the selected city.
 
 ---
 
 ## Technologies Used
 
 - **Language:** Python 3.9+
-- **Web Application Framework:** Streamlit
-- **Data Processing & Analytics:** Pandas, NumPy
-- **Data Visualization:** Plotly Express, Plotly Graph Objects, Matplotlib, Seaborn
-- **Machine Learning & Time-Series Forecasting:** Scikit-Learn (K-Means, Isolation Forest, StandardScaler, Silhouette Score), Facebook Prophet
-- **API Communication:** Requests (Open-Meteo API)
+- **Web Framework:** Streamlit
+- **Data Processing:** Pandas, NumPy
+- **Visualization:** Plotly (`plotly.express`, `plotly.graph_objects`), Matplotlib, Seaborn
+- **Machine Learning & Forecasting:** Scikit-Learn (`KMeans`, `StandardScaler`, `silhouette_score`, `IsolationForest`), Prophet
+- **HTTP Client:** Requests
 
 ---
 
 ## Project Structure
 
 ```text
-Indian Climate/
+Climate-Forecasting-and-Analysis/
 ├── pages/
-│   ├── AI_Climate_Advisor.py   # Smart travel and gardening advisor page
-│   └── State_City_Analytics.py # City-level analytics, forecasting & anomaly detection
-├── clean_data.py               # Data cleaning and preprocessing script
-├── cleaned_india_weather.csv   # Cleaned primary weather dataset
-├── climate_analysis.ipynb      # Jupyter Notebook for exploratory data analysis
-├── DADV Project.code-workspace # VS Code workspace file (local)
-├── fetch_climate_data.py       # Script fetching historical weather from Open-Meteo API
-├── fetch_plant_data.py         # Script fetching plant species metadata
-├── Front pages.docx            # Project documentation / cover pages
-├── india_climate_2016_2026.csv # Full decade weather dataset
-├── India_Overview.py           # Main Streamlit application entry point
-├── India_weather.csv           # Raw combined weather dataset
-├── plant_knowledge.csv         # Plant characteristics dataset
-├── plant_profiles.py           # Plant thermal tolerance dictionary profiles
-├── Report.docx                 # Project formal report document
-├── .gitignore                  # Git ignore configuration
-├── CONTRIBUTING.md             # Guidelines for contributing
-├── LICENSE                     # MIT License
-├── README.md                   # Project documentation
-└── requirements.txt            # Python package dependencies
+│   ├── AI_Climate_Advisor.py     # Travel Planner & Terrace Gardener assistant
+│   └── State_City_Analytics.py   # City trends, Prophet forecasting, anomalies & heatwaves
+├── India_Overview.py             # Main Streamlit entry point & K-Means clustering
+├── fetch_climate_data.py         # Open-Meteo historical weather fetcher
+├── clean_data.py                 # Data cleaning and validation pipeline
+├── validate.py                   # Extreme-value sanity checks on raw data
+├── plant_profiles.py             # Plant thermal tolerance profiles
+├── new_fetch.csv                 # Raw merged historical weather dataset
+├── cleaned_new_fetch.csv         # Cleaned weather dataset used by the app
+├── requirements.txt              # Python dependencies
+├── .gitignore                    # Git ignore rules
+├── CONTRIBUTING.md               # Contribution guidelines
+├── LICENSE                       # MIT License
+└── README.md                     # Project documentation
 ```
 
 ---
 
-## Data Sources
-
-1. **Weather Data:** Historical daily weather metrics (maximum temperature, minimum temperature, precipitation, wind speed) fetched via the public **[Open-Meteo Archive API](https://open-meteo.com/)** (start date: 2016-01-01 to 2026). No API key required.
-2. **Plant Metadata:** Botanical attributes and species list retrieved via the Perenual API and curated into `plant_knowledge.csv` and `plant_profiles.py`.
-
----
-
-## How It Works
-
-1. **Data Ingestion & Cleaning:** `fetch_climate_data.py` queries weather endpoints for Indian locations and appends daily readings. `clean_data.py` handles missing value imputation, deduplication, datetime formatting, and bounds checking.
-2. **Dashboard Analytics:** `India_Overview.py` loads `cleaned_india_weather.csv` and computes aggregations, bar charts, and K-Means climate clusters dynamically.
-3. **Forecasting & Anomaly Detection:** `pages/State_City_Analytics.py` fits a `Prophet` model on historical city series to predict future temperatures/rainfall and applies `IsolationForest` to spot extreme weather outliers.
-4. **Intelligent Advisory:** `pages/AI_Climate_Advisor.py` evaluates recent weather readings against plant thermal bounds and travel threshold rules to provide actionable suggestions.
-
----
-
-## Installation
+## Installation & Running
 
 1. **Clone the repository:**
    ```bash
-   git clone https://github.com/your-username/Indian-Climate.git
-   cd "Indian Climate"
+   git clone https://github.com/keerthanayadav24/Climate-Forecasting-and-Analysis.git
+   cd Climate-Forecasting-and-Analysis
    ```
 
 2. **Create and activate a virtual environment (recommended):**
-   - **Windows:**
-     ```bash
+   - **Windows (PowerShell):**
+     ```powershell
      python -m venv venv
-     .\venv\Scripts\activate
+     .\venv\Scripts\Activate.ps1
      ```
    - **macOS / Linux:**
      ```bash
@@ -112,71 +124,26 @@ Indian Climate/
      source venv/bin/activate
      ```
 
-3. **Install required dependencies:**
+3. **Install dependencies:**
    ```bash
    pip install -r requirements.txt
    ```
 
----
+4. **Run the Streamlit application:**
+   ```bash
+   streamlit run India_Overview.py
+   ```
+   Open `http://localhost:8501` in your browser and use the sidebar to switch between **India Overview**, **State City Analytics**, and **AI Climate Advisor**.
 
-## How to Run
-
-Launch the main Streamlit dashboard application using:
-
-```bash
-streamlit run India_Overview.py
-```
-
-The application will automatically open in your default browser at `http://localhost:8501`. Navigation to **State & City Analytics** and **AI Climate Advisor** is available via the Streamlit sidebar menu.
-
----
-
-## Data Generation / Updating
-
-If you wish to refresh or update the underlying datasets:
-
-- **Fetch Fresh Weather Data:**
-  ```bash
-  python fetch_climate_data.py
-  ```
-- **Clean Raw Weather Data:**
-  ```bash
-  python clean_data.py
-  ```
-- **Fetch Plant Metadata:**
-  ```bash
-  python fetch_plant_data.py
-  ```
-
----
-
-## Notebook
-
-To run the exploratory data analysis notebook locally:
-
-```bash
-jupyter notebook climate_analysis.ipynb
-```
-
----
-
-## Project Documentation
-
-Detailed project reports and presentation front pages are available in the repository root:
-- `Report.docx`: Comprehensive project documentation and methodology report.
-- `Front pages.docx`: Project cover pages and title details.
-
----
-
-## Future Improvements
-
-- Map-based geospatial visualization of weather stations using PyDeck or Folium.
-- Real-time live weather API integration for current-day alerts.
-- Extended deep learning time-series models (LSTM / Neural Prophet).
+5. **Refresh or validate the dataset (optional):**
+   ```bash
+   python fetch_climate_data.py
+   python clean_data.py
+   python validate.py
+   ```
 
 ---
 
 ## Author
 
-**Keerthana S Yadav**  
-*Project Creator & Developer*
+**Keerthana S Yadav** — [@keerthanayadav24](https://github.com/keerthanayadav24)

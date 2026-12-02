@@ -50,9 +50,9 @@ text-align:center;
 # LOAD DATA
 # -----------------------------
 try:
-    df = pd.read_csv("cleaned_india_weather.csv")
+    df = pd.read_csv("cleaned_new_fetch.csv")
 except:
-    st.error("Could not find cleaned_india_weather.csv")
+    st.error("Could not find cleaned_new_fetch.csv")
     st.stop()
 
 # -----------------------------

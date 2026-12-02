@@ -72,7 +72,7 @@ st.set_page_config(
 
 @st.cache_data
 def load_data():
-    df = pd.read_csv("cleaned_india_weather.csv")
+    df = pd.read_csv("cleaned_new_fetch.csv")
     df = df.round(2)
     df["Date"] = pd.to_datetime(df["Date"])
     df["Month"] = df["Date"].dt.month
